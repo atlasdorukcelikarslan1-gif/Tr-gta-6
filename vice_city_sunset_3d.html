@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>VICE CITY: SUNSET 3D — Tam Sürüm</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #0c0914; font-family: system-ui, -apple-system, sans-serif; color: #fff; }
+  #game-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #start-overlay { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center; background: radial-gradient(circle at top, rgba(255,64,144,0.36), rgba(12,9,20,0.96)); }
+  #start-overlay h1 { font-size: clamp(28px, 6vw, 56px); letter-spacing: 3px; text-shadow: 0 6px 28px rgba(255,64,144,0.65); }
+  #start-overlay p { max-width: 560px; font-size: 14px; color: #d8d2e6; line-height: 1.5; }
+  #start-btn { padding: 16px 44px; font-size: 20px; font-weight: 900; border: 0; border-radius: 999px; background: linear-gradient(90deg, #ff2e93, #ff9900); color: #111; cursor: pointer; box-shadow: 0 12px 32px rgba(255,80,150,0.45); }
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; display: none; }
+  .pill { pointer-events: auto; background: rgba(14,14,26,0.76); border: 1px solid rgba(255,255,255,0.16); backdrop-filter: blur(8px); border-radius: 12px; padding: 8px 12px; font-size: 12px; font-weight: 800; color: #fff; }
+  #top-left { position: fixed; top: 12px; left: 12px; display: flex; flex-direction: column; gap: 6px; }
+  #top-right { position: fixed; top: 12px; right: 12px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 62vw; }
+  #toast { position: fixed; top: 92px; left: 50%; transform: translateX(-50%); padding: 8px 16px; border-radius: 999px; background: rgba(255,46,147,0.88); font-size: 13px; font-weight: 800; display: none; white-space: nowrap; }
+  #prompt { position: fixed; bottom: 136px; left: 50%; transform: translateX(-50%); padding: 8px 16px; border-radius: 999px; background: rgba(0,0,0,0.82); border: 1px solid #ff77c8; font-size: 13px; font-weight: 800; display: none; white-space: nowrap; }
+  #speedo { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); padding: 10px 22px; border-radius: 16px; background: rgba(12,12,24,0.86); border: 1px solid rgba(255,255,255,0.18); text-align: center; display: none; }
+  #speedo .kmh { font-size: 28px; font-weight: 900; color: #ff77c8; line-height: 1; }
+  #speedo .meta { font-size: 11px; color: #b8b8d0; margin-top: 4px; }
+  #tune-panel { position: fixed; right: 18px; top: 110px; width: 220px; padding: 12px; border-radius: 14px; background: rgba(14,14,26,0.92); border: 1px solid rgba(255,119,200,0.45); display: none; flex-direction: column; gap: 8px; pointer-events: auto; }
+  #tune-panel button { padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.08); color: #fff; font-weight: 700; font-size: 12px; cursor: pointer; }
+  #joy-zone { position: fixed; left: 18px; bottom: 18px; width: 124px; height: 124px; border-radius: 50%; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.22); pointer-events: auto; touch-action: none; }
+  #joy-knob { position: absolute; left: 37px; top: 37px; width: 50px; height: 50px; border-radius: 50%; background: rgba(255,119,200,0.82); }
+  #touch-actions { position: fixed; right: 18px; bottom: 18px; display: grid; grid-template-columns: repeat(2, 64px); gap: 8px; pointer-events: auto; }
+  .t-btn { height: 54px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.22); background: rgba(18,18,32,0.84); color: #fff; font-weight: 800; font-size: 12px; }
+</style>
+</head>
+<body>
+<canvas id="game-canvas"></canvas>
+<div id="start-overlay">
+  <h1>VICE CITY: SUNSET 3D</h1>
+  <p>WASD / Analog: Hareket • Fare/Dokunma: 360° Kamera • E: Araç / Kulüp / Patrick Jane • C: Karakter Geçişi • T: Modifiye • V: Saat +3 • R: Radyo • 1/2/3: Silah • F: Ateş</p>
+  <button id="start-btn" type="button">OYUNA BAŞLA</button>
+</div>
+<div id="hud">
+  <div id="top-left">
+    <div class="pill" id="char-hud">KİŞİ: LUCIA | CAN: 100 | $500</div>
+    <div class="pill" id="wanted-hud">ARANMA: ☆☆☆☆☆ | SİLAH: ALTIN PİSTOL</div>
+    <div class="pill" id="mission-hud">GÖREV: YOK</div>
+  </div>
+  <div id="top-right">
+    <div class="pill" id="clock-hud">18:30</div>
+    <button class="pill" id="btn-char" type="button">C: KİŞİ</button>
+    <button class="pill" id="btn-tune" type="button">T: MOD</button>
+    <button class="pill" id="btn-time" type="button">V: +3SA</button>
+    <button class="pill" id="btn-radio" type="button">R: RADYO</button>
+  </div>
+  <div id="tune-panel">
+    <div style="font-size:12px;font-weight:900;color:#ff77c8;">MODİFİYE / TUNING</div>
+    <button id="tune-color" type="button">Boya Değiştir ($50)</button>
+    <button id="tune-neon" type="button">Alt Neon Aç/Değiş ($75)</button>
+    <button id="tune-engine" type="button">Motor +Hız Sınırı ($150)</button>
+    <button id="tune-close" type="button">Kapat</button>
+  </div>
+  <div id="toast"></div><div id="prompt"></div>
+  <div id="speedo"><div class="kmh" id="kmh-val">0</div><div class="meta" id="speedo-meta">VİTES 1 • LİMİT 175 KM/H</div></div>
+  <div id="joy-zone"><div id="joy-knob"></div></div>
+  <div id="touch-actions">
+    <button class="t-btn" id="t-jump" type="button">ZIPLA</button><button class="t-btn" id="t-use" type="button">E / BİN</button>
+    <button class="t-btn" id="t-fire" type="button">ATEŞ</button><button class="t-btn" id="t-wep" type="button">SİLAH</button>
+  </div>
+</div>
+<script src="https://unpkg.com/three@0.128.0/build/three.min.js"></script>
+<script>
+(() => {
+  const canvas = document.getElementById('game-canvas');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.08;
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0x3a2444, 0.0018);
+  const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.2, 1600);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envScene = new THREE.Scene();
+  envScene.add(new THREE.Mesh(new THREE.SphereGeometry(20, 16, 16), new THREE.MeshBasicMaterial({ color: 0xff9e7d, side: THREE.BackSide })));
+  scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+  const hemi = new THREE.HemisphereLight(0xffb8dc, 0x222c38, 1.05); scene.add(hemi);
+  const sun = new THREE.DirectionalLight(0xffa06a, 1.75);
+  sun.position.set(180, 150, 90); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+  const sc = 240; sun.shadow.camera.left = -sc; sun.shadow.camera.right = sc; sun.shadow.camera.top = sc; sun.shadow.camera.bottom = -sc; scene.add(sun);
+  const CFG = { curbH: 0.42, stepH: 0.7, roadHalf: 7.5, sidewalkW: 3.4, bridgeZ: -140 };
+  const ROADS_X = [-140, 0, 140], ROADS_Z = [-140, 0, 140], colliders = [];
+  function addCollider(minX,maxX,minZ,maxZ){colliders.push({minX,maxX,minZ,maxZ});}
+  function getTerrainY(x,z){
+    const canal=Math.exp(-Math.pow((z-CFG.bridgeZ)/18,2))*-8.5;
+    const hills=Math.sin(x*0.011)*Math.cos(z*0.011)*3.4;
+    const lakeDist=Math.hypot(x+95,z-85), lake=lakeDist<34?-((34-lakeDist)/34)*3.8:0;
+    return hills+canal+lake;
+  }
+  function getSurfaceInfo(x,z,isVehicle=false){
+    const baseY=getTerrainY(x,z);
+    if(Math.abs(z-CFG.bridgeZ)<6.8&&Math.abs(x)<115)return {y:4.8,onRoad:true,onSidewalk:false,bridge:true};
+    const nearX=ROADS_X.some(rx=>Math.abs(x-rx)<=CFG.roadHalf+CFG.sidewalkW);
+    const nearZ=ROADS_Z.some(rz=>Math.abs(z-rz)<=CFG.roadHalf+CFG.sidewalkW);
+    const onRoad=ROADS_X.some(rx=>Math.abs(x-rx)<CFG.roadHalf)||ROADS_Z.some(rz=>Math.abs(z-rz)<CFG.roadHalf);
+    if(onRoad)return {y:Math.max(baseY,0)+0.05,onRoad:true,onSidewalk:false,bridge:false};
+    if(nearX||nearZ){const y=Math.max(baseY,0)+CFG.curbH;return {y:isVehicle?y*0.72:y,onRoad:false,onSidewalk:true,bridge:false};}
+    return {y:baseY,onRoad:false,onSidewalk:false,bridge:false};
+  }
+  function makeAsphaltTex(){
+    const c=document.createElement('canvas');c.width=256;c.height=256;const g=c.getContext('2d');
+    g.fillStyle='#242730';g.fillRect(0,0,256,256);
+    for(let i=0;i<1600;i++){g.fillStyle=i%2?'rgba(255,255,255,0.03)':'rgba(0,0,0,0.06)';g.fillRect(Math.random()*256,Math.random()*256,2,2);}
+    g.strokeStyle='#f2c94c';g.lineWidth=4;g.beginPath();g.moveTo(128,0);g.lineTo(128,256);g.stroke();return new THREE.CanvasTexture(c);
+  }
+  const roadTex=makeAsphaltTex();roadTex.wrapS=roadTex.wrapT=THREE.RepeatWrapping;roadTex.repeat.set(1,24);
+  const sea=new THREE.Mesh(new THREE.PlaneGeometry(3200,3200),new THREE.MeshStandardMaterial({color:0x0d4f68,roughness:0.25,metalness:0.45}));
+  sea.rotation.x=-Math.PI/2;sea.position.y=-2.2;scene.add(sea);
+  const groundGeo=new THREE.PlaneGeometry(860,860,108,108);groundGeo.rotateX(-Math.PI/2);
+  const pAttr=groundGeo.attributes.position;for(let i=0;i<pAttr.count;i++)pAttr.setY(i,getTerrainY(pAttr.getX(i),pAttr.getZ(i)));
+  groundGeo.computeVertexNormals();
+  const ground=new THREE.Mesh(groundGeo,new THREE.MeshStandardMaterial({color:0x2f6d3d,roughness:0.9,polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:2}));
+  ground.receiveShadow=true;scene.add(ground);
+  const roadMat=new THREE.MeshStandardMaterial({map:roadTex,roughness:0.85}),swMat=new THREE.MeshStandardMaterial({color:0x9aa2b0,roughness:0.82});
+  for(const rx of ROADS_X){
+    const r=new THREE.Mesh(new THREE.BoxGeometry(CFG.roadHalf*2,0.14,680),roadMat);r.position.set(rx,0.05,0);r.receiveShadow=true;scene.add(r);
+    for(const side of [-1,1]){const sw=new THREE.Mesh(new THREE.BoxGeometry(CFG.sidewalkW,CFG.curbH,680),swMat);sw.position.set(rx+side*(CFG.roadHalf+CFG.sidewalkW*0.5),CFG.curbH*0.5,0);sw.receiveShadow=true;scene.add(sw);}
+  }
+  for(const rz of ROADS_Z){const r=new THREE.Mesh(new THREE.BoxGeometry(680,0.14,CFG.roadHalf*2),roadMat);r.position.set(0,0.05,rz);r.receiveShadow=true;scene.add(r);}
+  const bridge=new THREE.Mesh(new THREE.BoxGeometry(230,0.9,13.6),new THREE.MeshStandardMaterial({color:0x383f4f,metalness:0.55,roughness:0.4}));
+  bridge.position.set(0,4.6,CFG.bridgeZ);bridge.castShadow=true;bridge.receiveShadow=true;scene.add(bridge);
+  for(const tx of [-55,55]){const tower=new THREE.Mesh(new THREE.BoxGeometry(5,38,13),new THREE.MeshStandardMaterial({color:0xd9383a}));tower.position.set(tx,22,CFG.bridgeZ);tower.castShadow=true;scene.add(tower);}
+  const clubPos=new THREE.Vector3(24,CFG.curbH,24);
+  const clubMesh=new THREE.Mesh(new THREE.BoxGeometry(22,12,20),new THREE.MeshStandardMaterial({color:0x2b1138,emissive:0x5c0068,emissiveIntensity:0.4}));
+  clubMesh.position.set(clubPos.x,6,clubPos.z);clubMesh.castShadow=true;scene.add(clubMesh);addCollider(clubPos.x-11,clubPos.x+11,clubPos.z-10,clubPos.z+10);
+  const clubSpot=new THREE.PointLight(0xff4fd8,3.2,34);clubSpot.position.set(clubPos.x,13,clubPos.z);scene.add(clubSpot);
+  const runway=new THREE.Mesh(new THREE.BoxGeometry(110,0.16,22),new THREE.MeshStandardMaterial({color:0x1e222a}));runway.position.set(220,0.1,-210);runway.receiveShadow=true;scene.add(runway);
+  const bldgMat=new THREE.MeshStandardMaterial({color:0x4b546e,roughness:0.6});
+  const bldgSpecs=[[-70,-70,24,38,24],[70,-70,26,52,22],[-70,70,24,30,24],[70,70,28,44,24],[195,55,24,32,24],[-195,55,22,28,22],[-195,-75,26,36,22],[195,-75,24,42,24]];
+  for(const [bx,bz,w,h,d] of bldgSpecs){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),bldgMat);m.position.set(bx,h*0.5,bz);m.castShadow=true;m.receiveShadow=true;scene.add(m);addCollider(bx-w*0.5,bx+w*0.5,bz-d*0.5,bz+d*0.5);}
+  function createCharacterRig(opts){
+    const g=new THREE.Group(),bodyMat=new THREE.MeshStandardMaterial({color:opts.shirt}),legMat=new THREE.MeshStandardMaterial({color:opts.pants}),skinMat=new THREE.MeshStandardMaterial({color:opts.skin});
+    const legL=new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.14,0.85,10),legMat);legL.position.set(-0.2,0.425,0);legL.castShadow=true;
+    const legR=legL.clone();legR.position.x=0.2;
+    const torso=new THREE.Mesh(new THREE.CylinderGeometry(0.36*opts.fat,0.32*opts.fat,1.05,12),bodyMat);torso.position.set(0,1.35,0);torso.castShadow=true;
+    const head=new THREE.Mesh(new THREE.SphereGeometry(0.28,14,14),skinMat);head.position.set(0,2.15,0);head.castShadow=true;
+    g.add(legL,legR,torso,head);g.userData={legL,legR,torso};return g;
+  }
+  const CHARS=[
+    {name:'LUCIA',shirt:0xd9265c,pants:0x1c2230,skin:0xd99b72,fat:1.0,pos:new THREE.Vector3(12,1,34)},
+    {name:'JASON',shirt:0x2b7de9,pants:0x2b3440,skin:0xe6b08a,fat:1.18,pos:new THREE.Vector3(0,5.2,CFG.bridgeZ+12)},
+    {name:'BIG MIKE',shirt:0xff9f1c,pants:0x3b352e,skin:0xc6865c,fat:1.65,pos:new THREE.Vector3(140,1,28)},
+    {name:'PATRICK JANE',shirt:0x6b7b8c,pants:0x4b463f,skin:0xf0c5a8,fat:1.05,pos:new THREE.Vector3(11,1,18)}
+  ];
+  let charIdx=0,playerRig=createCharacterRig(CHARS[0]);scene.add(playerRig);
+  const WEAPONS=['ALTIN PİSTOL','LAZER SMG','PLAZMA POMPALI'];let wepIdx=0;
+  const player={pos:CHARS[0].pos.clone(),vx:0,vy:0,vz:0,yaw:0,grounded:true,hp:100,money:500,wanted:0,wantedDecay:0,ragdoll:0,ragdollMode:'face',inCar:null,mission:null,skyCam:0};
+  const cars=[],TUNING_COLORS=[0xff2e63,0x00bbf9,0xfee440,0x00f5d4,0x9b5de5,0xff6b35];let colorIdx=0;
+  function spawnCar(x,z,color,maxSpeed=35,isPolice=false,ai=true){
+    const g=new THREE.Group(),bodyMat=new THREE.MeshStandardMaterial({color,metalness:0.72,roughness:0.22});
+    const body=new THREE.Mesh(new THREE.BoxGeometry(2.3,1.05,4.8),bodyMat);body.position.y=0.85;body.castShadow=true;
+    const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.9,0.72,2.3),new THREE.MeshStandardMaterial({color:0x151a24,metalness:0.85,roughness:0.14}));cabin.position.set(0,1.65,-0.2);
+    const neon=new THREE.Mesh(new THREE.BoxGeometry(2.15,0.08,4.4),new THREE.MeshBasicMaterial({color:0xff4fd8,visible:false}));neon.position.y=0.2;g.add(body,cabin,neon);
+    if(isPolice){const bar=new THREE.Mesh(new THREE.BoxGeometry(1.4,0.22,0.35),new THREE.MeshBasicMaterial({color:0x3399ff}));bar.position.set(0,2.1,-0.2);g.add(bar);}
+    const info=getSurfaceInfo(x,z,true);g.position.set(x,info.y,z);scene.add(g);
+    cars.push({mesh:g,bodyMat,neon,pos:g.position,vx:0,vz:0,yaw:0,speed:0,maxSpeed,nitro:1,isPolice,ai,dir:1});
+  }
+  spawnCar(7.5,0,0xff2e63,38,false,false);spawnCar(147.5,0,0x00bbf9,40,true);spawnCar(-132.5,0,0xfee440,36,false,true);spawnCar(140,140,0x112244,42,true,false);
+  const npcs=[];
+  function spawnNPC(x,z,role,shirt,fat=1){
+    const rig=createCharacterRig({shirt,pants:0x222733,skin:0xdca582,fat}),info=getSurfaceInfo(x,z,false);rig.position.set(x,info.y,z);scene.add(rig);
+    npcs.push({rig,pos:rig.position,vy:0,yaw:Math.random()*Math.PI*2,role,speed:2.6,cooldown:0});
+  }
+  for(let i=0;i<14;i++){const rx=ROADS_X[i%ROADS_X.length]+(i%2?1:-1)*(CFG.roadHalf+1.5),rz=-180+i*28;const role=i%6===0?'attacker':i%7===0?'robber':'civil';const shirt=role==='attacker'?0xd62828:role==='robber'?0x2b2d42:0x52b788;spawnNPC(rx,rz,role,shirt,i%5===0?1.55:1);}
+  const patrickNPC={pos:new THREE.Vector3(16,CFG.curbH,11)},patrickRig=createCharacterRig({shirt:0x5c7cfa,pants:0x4b463f,skin:0xf0c5a8,fat:1.05});patrickRig.position.copy(patrickNPC.pos);scene.add(patrickRig);
+  let audioCtx=null,engineOsc=null,engineGain=null,radioIdx=0;const RADIOS=['VICE 6 FM','METAL FM','TURK SYNTH'];
+  function initAudio(){if(audioCtx)return;const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)return;audioCtx=new Ctx();engineOsc=audioCtx.createOscillator();engineGain=audioCtx.createGain();engineOsc.type='sawtooth';engineOsc.frequency.value=50;engineGain.gain.value=0.025;engineOsc.connect(engineGain).connect(audioCtx.destination);engineOsc.start();}
+  function beep(freq=660,dur=0.12,type='sine'){if(!audioCtx)return;const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=type;o.frequency.value=freq;g.gain.value=0.06;o.connect(g).connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+dur);}
+  let toastTimer=0;function showToast(msg){const el=document.getElementById('toast');el.textContent=msg;el.style.display='block';toastTimer=2.6;}
+  const keys={};
+  window.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyC')switchCharacter();if(e.code==='KeyE')interact();if(e.code==='KeyV'){clockHour=(clockHour+3)%24;showToast('Saat +3 saat ilerletildi');}if(e.code==='KeyR'){radioIdx=(radioIdx+1)%RADIOS.length;beep(780,0.12);showToast('Radyo: '+RADIOS[radioIdx]);}if(e.code==='KeyT')toggleTune();if(e.code==='Digit1')wepIdx=0;if(e.code==='Digit2')wepIdx=1;if(e.code==='Digit3')wepIdx=2;});
+  window.addEventListener('keyup',e=>keys[e.code]=false);
+  let joyX=0,joyY=0,firing=false;const joyZone=document.getElementById('joy-zone'),joyKnob=document.getElementById('joy-knob');
+  joyZone.addEventListener('pointermove',e=>{if(!e.buttons&&e.pointerType==='mouse')return;const r=joyZone.getBoundingClientRect(),dx=Math.max(-42,Math.min(42,e.clientX-(r.left+r.width/2))),dy=Math.max(-42,Math.min(42,e.clientY-(r.top+r.height/2)));joyKnob.style.transform=`translate(${dx}px, ${dy}px)`;joyX=dx/42;joyY=dy/42;});
+  const resetJoy=()=>{joyX=0;joyY=0;joyKnob.style.transform='translate(0,0)';};joyZone.addEventListener('pointerup',resetJoy);joyZone.addEventListener('pointercancel',resetJoy);
+  let camYaw=0,camPitch=0.35,dragging=false,lastX=0,lastY=0;
+  canvas.addEventListener('pointerdown',e=>{if(e.target.closest('#joy-zone')||e.target.closest('#touch-actions')||e.target.closest('#tune-panel'))return;dragging=true;lastX=e.clientX;lastY=e.clientY;});
+  window.addEventListener('pointermove',e=>{if(!dragging)return;camYaw-=(e.clientX-lastX)*0.006;camPitch=Math.max(0.08,Math.min(1.15,camPitch+(e.clientY-lastY)*0.005));lastX=e.clientX;lastY=e.clientY;});
+  window.addEventListener('pointerup',()=>dragging=false);
+  function toggleTune(){const p=document.getElementById('tune-panel');p.style.display=p.style.display==='flex'?'none':'flex';}
+  document.getElementById('tune-close').onclick=()=>document.getElementById('tune-panel').style.display='none';
+  document.getElementById('tune-color').onclick=()=>{if(!player.inCar||player.money<50)return showToast('Araçta ol ve $50 hazırla');player.money-=50;colorIdx=(colorIdx+1)%TUNING_COLORS.length;player.inCar.bodyMat.color.setHex(TUNING_COLORS[colorIdx]);beep(820,0.12);};
+  document.getElementById('tune-neon').onclick=()=>{if(!player.inCar||player.money<75)return showToast('Araçta ol ve $75 hazırla');player.money-=75;player.inCar.neon.visible=true;player.inCar.neon.material.color.setHex(TUNING_COLORS[(colorIdx+2)%TUNING_COLORS.length]);beep(940,0.12);};
+  document.getElementById('tune-engine').onclick=()=>{if(!player.inCar||player.money<150)return showToast('Araçta ol ve $150 hazırla');player.money-=150;player.inCar.maxSpeed+=7;player.inCar.nitro+=0.25;beep(1080,0.16);showToast('Motor yükseltildi!');};
+  function switchCharacter(){CHARS[charIdx].pos.copy(player.pos);charIdx=(charIdx+1)%CHARS.length;const c=CHARS[charIdx];player.inCar=null;player.pos.copy(c.pos);player.vx=player.vy=player.vz=0;player.skyCam=1;scene.remove(playerRig);playerRig=createCharacterRig(c);scene.add(playerRig);beep(540,0.14);showToast('Karakter: '+c.name);}
+  function interact(){
+    if(player.inCar){player.pos.set(player.inCar.pos.x+3.2,player.inCar.pos.y+0.5,player.inCar.pos.z);player.inCar=null;return;}
+    if(player.pos.distanceTo(patrickNPC.pos)<5.5){if(player.wanted>0){player.wanted=Math.max(0,player.wanted-1);showToast('Patrick Jane: 1 yıldız silindi!');}else{player.money+=100;showToast('Patrick Jane: +$100 bonus!');}beep(960,0.16);return;}
+    for(const car of cars){if(car.pos.distanceTo(player.pos)<6.5){car.ai=false;player.inCar=car;beep(440,0.1);return;}}
+    if(player.pos.distanceTo(clubPos)<19&&player.money>=50){player.money-=50;player.hp=100;if(!player.mission)player.mission={target:new THREE.Vector3(220,1,-210),reward:500};beep(880,0.18);showToast('VICE CLUB: $50 bahşiş, CAN 100, VIP Görev aktif!');}
+  }
+  function triggerRagdoll(vx,vy,vz){player.ragdoll=1.7;player.ragdollMode=Math.random()<0.5?'face':'back';player.vx=vx;player.vy=vy;player.vz=vz;player.grounded=false;beep(130,0.25,'sawtooth');}
+  document.getElementById('btn-char').onclick=switchCharacter;document.getElementById('btn-tune').onclick=toggleTune;
+  document.getElementById('btn-time').onclick=()=>{clockHour=(clockHour+3)%24;};
+  document.getElementById('btn-radio').onclick=()=>{radioIdx=(radioIdx+1)%RADIOS.length;showToast('Radyo: '+RADIOS[radioIdx]);};
+  document.getElementById('t-use').onclick=interact;
+  document.getElementById('t-jump').onclick=()=>{if(player.grounded){player.vy=10.5;player.grounded=false;}};
+  document.getElementById('t-wep').onclick=()=>{wepIdx=(wepIdx+1)%WEAPONS.length;showToast(WEAPONS[wepIdx]);};
+  document.getElementById('t-fire').onpointerdown=()=>{firing=true;beep(185,0.08,'square');};
+  document.getElementById('t-fire').onpointerup=()=>firing=false;
+  const startBtn=document.getElementById('start-btn');
+  const startGame=()=>{initAudio();document.getElementById('start-overlay').style.display='none';document.getElementById('hud').style.display='block';requestAnimationFrame(loop);};
+  startBtn.addEventListener('click',startGame);startBtn.addEventListener('touchstart',e=>{e.preventDefault();startGame();},{passive:false});
+  let clockHour=18.5,lastTime=performance.now(),panicTimer=0;
+  function loop(now){
+    const dt=Math.min(0.05,(now-lastTime)/1000);lastTime=now;
+    if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)document.getElementById('toast').style.display='none';}
+    clockHour=(clockHour+dt*0.08)%24;const sunAngle=((clockHour-6)/24)*Math.PI*2;
+    sun.position.set(Math.cos(sunAngle)*240,Math.max(12,Math.sin(sunAngle)*210),90);
+    const isNight=clockHour<6||clockHour>20;sun.intensity=isNight?0.25:1.75;clubSpot.intensity=2.6+Math.sin(now*0.014)*1.4;
+    const fwd=((keys['KeyW']||keys['ArrowUp']?1:0)-(keys['KeyS']||keys['ArrowDown']?1:0))-joyY;
+    const turn=((keys['KeyA']||keys['ArrowLeft']?1:0)-(keys['KeyD']||keys['ArrowRight']?1:0))-joyX;
+    if(keys['Space']&&player.grounded&&!player.inCar){player.vy=10.5;player.grounded=false;}
+    if(keys['KeyF']||firing){player.wanted=Math.min(5,player.wanted+dt*0.55);player.wantedDecay=12;panicTimer=5;}
+    if(panicTimer>0)panicTimer-=dt;
+    if(player.wanted>0){player.wantedDecay-=dt;if(player.wantedDecay<=0){player.wanted=Math.max(0,player.wanted-1);player.wantedDecay=10;}}
+    for(const car of cars){
+      if(player.inCar===car){car.yaw+=turn*2.1*dt;car.speed+=fwd*26*car.nitro*dt;car.speed*=Math.exp(-1.4*dt);car.speed=Math.max(-14,Math.min(car.maxSpeed,car.speed));}
+      else if(car.isPolice&&player.wanted>0){const dx=player.pos.x-car.pos.x,dz=player.pos.z-car.pos.z;car.yaw=Math.atan2(dx,dz);car.speed=Math.min(29,car.speed+16*dt);}
+      else if(car.ai){car.speed=14;car.pos.x+=car.dir*car.speed*dt;if(Math.abs(car.pos.x)>270)car.dir*=-1;}
+      if(!car.ai||player.inCar===car||(car.isPolice&&player.wanted>0)){car.pos.x+=Math.sin(car.yaw)*car.speed*dt;car.pos.z+=Math.cos(car.yaw)*car.speed*dt;}
+      const cInfo=getSurfaceInfo(car.pos.x,car.pos.z,true);car.pos.y=THREE.MathUtils.lerp(car.pos.y,cInfo.y,Math.min(1,dt*14));
+      car.mesh.rotation.set(0,car.yaw,-turn*0.08*Math.min(1,Math.abs(car.speed)/14));
+      if(!player.inCar&&player.ragdoll<=0){const dist=Math.hypot(player.pos.x-car.pos.x,player.pos.z-car.pos.z);if(dist<3&&Math.abs(car.speed)>9){const nx=(player.pos.x-car.pos.x)/Math.max(0.1,dist),nz=(player.pos.z-car.pos.z)/Math.max(0.1,dist);triggerRagdoll(nx*16+Math.sin(car.yaw)*10,9.5,nz*16+Math.cos(car.yaw)*10);player.hp=Math.max(10,player.hp-12);}}
+    }
+    for(const npc of npcs){
+      if(npc.cooldown>0)npc.cooldown-=dt;const dx=player.pos.x-npc.pos.x,dz=player.pos.z-npc.pos.z,dist=Math.hypot(dx,dz)||1;
+      if(npc.role==='attacker'&&(player.wanted>0||panicTimer>0)&&dist<45){npc.yaw=Math.atan2(dx,dz);npc.speed=6.2;if(dist<1.8&&npc.cooldown<=0){player.hp=Math.max(10,player.hp-6);npc.cooldown=1.2;}}
+      else if(panicTimer>0&&dist<40){npc.yaw=Math.atan2(-dx,-dz);npc.speed=7.4;}
+      else{npc.speed=2.6;if(Math.random()<0.01)npc.yaw+=(Math.random()-0.5)*1.6;}
+      npc.pos.x+=Math.sin(npc.yaw)*npc.speed*dt;npc.pos.z+=Math.cos(npc.yaw)*npc.speed*dt;
+      const nInfo=getSurfaceInfo(npc.pos.x,npc.pos.z,false);npc.pos.y=THREE.MathUtils.lerp(npc.pos.y,nInfo.y,Math.min(1,dt*14));npc.rig.rotation.y=npc.yaw;
+    }
+    const speedo=document.getElementById('speedo');
+    if(player.inCar){player.pos.copy(player.inCar.pos);playerRig.visible=false;speedo.style.display='block';const kmh=Math.round(Math.abs(player.inCar.speed)*5.2),limitKmh=Math.round(player.inCar.maxSpeed*5.2);document.getElementById('kmh-val').textContent=kmh;document.getElementById('speedo-meta').textContent=`VİTES ${Math.min(6,Math.max(1,Math.ceil(kmh/38)))} • LİMİT ${limitKmh} KM/H`;if(engineOsc)engineOsc.frequency.value=55+Math.abs(player.inCar.speed)*4.5;}
+    else{
+      playerRig.visible=true;speedo.style.display='none';if(engineOsc)engineOsc.frequency.value=42;
+      if(player.ragdoll>0)player.ragdoll-=dt;
+      else if(Math.abs(fwd)>0.05||Math.abs(turn)>0.05){const moveYaw=camYaw+Math.atan2(-turn,fwd||1);player.yaw=moveYaw;const spd=8.6*Math.min(1,Math.hypot(fwd,turn));player.vx=Math.sin(moveYaw)*spd;player.vz=Math.cos(moveYaw)*spd;}
+      const prevY=player.pos.y;player.pos.x+=player.vx*dt;player.pos.z+=player.vz*dt;
+      for(const box of colliders){const cx=Math.max(box.minX,Math.min(player.pos.x,box.maxX)),cz=Math.max(box.minZ,Math.min(player.pos.z,box.maxZ)),dx=player.pos.x-cx,dz=player.pos.z-cz,dSq=dx*dx+dz*dz;if(dSq<0.65*0.65){const d=Math.sqrt(dSq)||0.001;player.pos.x+=(dx/d)*(0.65-d);player.pos.z+=(dz/d)*(0.65-d);}}
+      const surf=getSurfaceInfo(player.pos.x,player.pos.z,false),deltaY=surf.y-prevY;
+      if(player.grounded&&player.ragdoll<=0&&deltaY>0&&deltaY<=CFG.stepH){player.pos.y=THREE.MathUtils.lerp(prevY,surf.y,Math.min(1,dt*18));player.vy=0;}
+      else{player.vy-=26*dt;player.pos.y+=player.vy*dt;if(player.pos.y<=surf.y){player.pos.y=surf.y;player.vy=0;player.grounded=true;}else player.grounded=false;}
+      const damp=player.grounded?Math.exp(-10*dt):Math.exp(-1.1*dt);player.vx*=damp;player.vz*=damp;
+      playerRig.position.copy(player.pos);
+      if(player.ragdoll>0)playerRig.rotation.set(player.ragdollMode==='face'?Math.PI*0.48:-Math.PI*0.48,player.yaw,0);
+      else{playerRig.rotation.set(0,player.yaw,0);const phase=now*0.012*Math.min(1,Math.hypot(player.vx,player.vz)/5);playerRig.userData.legL.rotation.x=Math.sin(phase)*0.62;playerRig.userData.legR.rotation.x=-Math.sin(phase)*0.62;}
+    }
+    if(player.mission&&player.pos.distanceTo(player.mission.target)<18){player.money+=player.mission.reward;player.mission=null;beep(1040,0.25);showToast('VIP GÖREV TAMAMLANDI: +$500!');}
+    if(player.skyCam>0)player.skyCam=Math.max(0,player.skyCam-dt*1.4);
+    const dist=(player.inCar?11.5:7.5)+player.skyCam*38,target=player.pos.clone().add(new THREE.Vector3(0,1.8+player.skyCam*22,0));
+    const camPos=new THREE.Vector3(target.x+Math.sin(camYaw)*Math.cos(camPitch)*dist,target.y+Math.sin(camPitch)*dist,target.z+Math.cos(camYaw)*Math.cos(camPitch)*dist);
+    camera.position.lerp(camPos,Math.min(1,dt*10));camera.lookAt(player.pos.clone().add(new THREE.Vector3(0,1.5,0)));
+    const hh=String(Math.floor(clockHour)).padStart(2,'0'),mm=String(Math.floor((clockHour%1)*60)).padStart(2,'0');
+    document.getElementById('clock-hud').textContent=`${hh}:${mm}`;
+    document.getElementById('char-hud').textContent=`KİŞİ: ${CHARS[charIdx].name} | CAN: ${player.hp} | $${player.money}`;
+    document.getElementById('wanted-hud').textContent=`ARANMA: ${'★'.repeat(Math.floor(player.wanted))}${'☆'.repeat(5-Math.floor(player.wanted))} | SİLAH: ${WEAPONS[wepIdx]}`;
+    document.getElementById('mission-hud').textContent=player.mission?'GÖREV: Havalimanı Pistine Git ($500)':`RADYO: ${RADIOS[radioIdx]}`;
+    const prompt=document.getElementById('prompt');
+    if(player.inCar){prompt.style.display='block';prompt.textContent='[E] İN   [T] MODİFİYE';}
+    else if(player.pos.distanceTo(patrickNPC.pos)<5.5){prompt.style.display='block';prompt.textContent='[E] PATRICK JANE İLE KONUŞ';}
+    else if(player.pos.distanceTo(clubPos)<19){prompt.style.display='block';prompt.textContent='[E] VICE CLUB ($50 BAHŞİŞ & VIP GÖREV)';}
+    else prompt.style.display='none';
+    renderer.render(scene,camera);requestAnimationFrame(loop);
+  }
+  window.addEventListener('resize',()=>{camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix();renderer.setSize(window.innerWidth,window.innerHeight);});
+})();
+</script>
+</body>
+</html>
